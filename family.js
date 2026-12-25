@@ -5,15 +5,15 @@
 window.FAMILY = {
   aunt: {
     name: "Halla",
-    message: "Thank you for every cake, every cookie and every candle. You make a home feel warm. Merry Christmas!",
+    message: "Thank you for everything Halla, you are like a second mother to me. Merry Christmas!",
   },
   husband: {
     name: "Uncle T",
-    message: "Cooking runs in your family, so the food was always going to be good. Today, sit down, drink your coffee and let someone else do the dishes. Merry Christmas!",
+    message: "To the best cook, you always know how to cheer me up. Thank you for making every day special for us. Merry Christmas!",
   },
   son: {
     name: "Deniz",
-    message: "Fresh shoes, good perfume and zero lag. That's all a man needs. You can keep the potato too. Merry Christmas!",
+    message: "It's been a pleasure to get to know you and I hope we will get to spend more time together as a family. Merry Christmas!",
   },
   daughter: {
     name: "Ines",
