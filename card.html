@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Christmas card</title>
+<style>
+@font-face { font-family: Grandstander; src: url(lib/grandstander-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
+@page { size: A4; margin: 15mm; }
+* { box-sizing: border-box; margin: 0; }
+body { font: 500 13pt/1.35 Grandstander, sans-serif; color: #2b2140; display: grid; justify-items: center; gap: 8mm; padding: 8mm 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.card { width: 120mm; height: 170mm; background: #fff4dd; border: 3mm solid #b3261e; border-radius: 5mm; text-align: center; padding: 9mm 8mm; display: flex; flex-direction: column; align-items: center; }
+h1 { font-size: 35pt; font-weight: 900; line-height: .9; letter-spacing: -.02em; }
+.tree { width: 100mm; margin-top: 5mm; }
+.qr { width: 56mm; height: 56mm; background: #fff; border: 1.2mm solid #1d5b3c; border-radius: 2mm; margin-top: -1mm; }
+.card p { margin-top: 5mm; font-weight: 700; text-wrap: balance; }
+button { font: inherit; font-weight: 700; padding: .7em 1.4em .5em; border: 0; border-radius: 99px; background: #b3261e; color: #fff; cursor: pointer; }
+@media print { button { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<button onclick="print()">Print this card</button>
+<div class="card">
+  <h1>Merry Christmas</h1>
+  <svg class="tree" viewBox="0 0 200 74" aria-hidden="true">
+    <path d="M100 6l3.2 6.6 7.2 1-5.2 5 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5 7.2-1z" fill="#f2b950"/>
+    <path d="M100 20l17 19-6-1 15 17-8-1 18 20H64l18-20-8 1 15-17-6 1z" fill="#1d5b3c"/>
+    <g fill="#f2b950"><circle cx="94" cy="40" r="2.4"/><circle cx="112" cy="58" r="2.4"/><circle cx="86" cy="66" r="2.4"/></g>
+    <g fill="#b3261e"><circle cx="105" cy="33" r="2.4"/><circle cx="96" cy="54" r="2.4"/><circle cx="118" cy="68" r="2.4"/></g>
+    <g><path d="M12 50h20v24H12z" fill="#b3261e"/><path d="M20 50h4v24h-4z" fill="#f2b950"/><path d="M22 50q-9-9-10-2t10 2q9-9 10-2t-10 2" fill="#f2b950"/></g>
+    <g><path d="M40 56h18v18H40z" fill="#1d5b3c"/><path d="M47 56h4v18h-4z" fill="#fff"/><path d="M49 56q-9-9-10-2t10 2q9-9 10-2t-10 2" fill="#1d5b3c"/></g>
+    <g><path d="M142 56h18v18h-18z" fill="#1b1c20"/><path d="M149 56h4v18h-4z" fill="#fff"/><path d="M151 56q-9-9-10-2t10 2q9-9 10-2t-10 2" fill="#1b1c20"/></g>
+    <g><path d="M168 50h20v24h-20z" fill="#1b3f78"/><path d="M176 50h4v24h-4z" fill="#1fae85"/><path d="M178 50q-9-9-10-2t10 2q9-9 10-2t-10 2" fill="#1fae85"/></g>
+  </svg>
+  <img class="qr" src="qr.png" alt="QR code that opens the Christmas website">
+  <p>Scan me with your phone camera. There is a present inside for each of you.</p>
+</div>
+</body>
+</html>
