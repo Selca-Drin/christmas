@@ -25,7 +25,7 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
 .solid:disabled { background: #f8efe166; cursor: default; }
 
 /* a lens-like falloff so text stays readable over the photograph */
-#shade { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 42%, #0000 45%, #0d080566 100%), linear-gradient(#0d080599, #0000 20%); }
+#shade { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 42%, #0000 45%, #0d080566 100%), linear-gradient(#0d080566, #0000 14%); }
 
 #intro { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 2rem 1.6rem max(2.4rem, env(safe-area-inset-bottom)); background: linear-gradient(#17100c55, #17100c22 35%, #17100cf2 88%); transition: opacity 1s; }
 #intro.gone { opacity: 0; pointer-events: none; }
@@ -334,18 +334,14 @@ function santaHat() {
   const [tx, ty] = bend(H); mesh(hat, fluff(new T.SphereGeometry(.0098, 48, 36), .0007), fur, tx, ty, 0);
   return hat;
 }
-function neonTree(p, x, y, z, s) {
-  const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(s); p.g.add(g);
-  const tube = (pts, closed, core, halo) => {
-    const path = new T.CatmullRomCurve3(pts.map(q => V(q[0], q[1], 0)), closed, 'catmullrom', .06);
-    const add = (r, color, opacity) => { const m = new T.Mesh(new T.TubeGeometry(path, 260, r, 14, closed), new T.MeshBasicMaterial({ color, toneMapped: false, transparent: opacity < 1, opacity, depthWrite: opacity === 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending })); g.add(m); return m; };
-    add(.012, core, 1); return [add(.024, halo, .34), add(.044, halo, .16), add(.075, halo, .07)];
-  };
-  const half = [[.24, .7], [.12, .68], [.36, .36], [.18, .34], [.48, 0]], pts = [[0, 1], ...half, ...half.map(([a, b]) => [-a, b]).reverse()];
-  const green = tube(pts, true, '#d9ffe6', '#12ff6c'), five = Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .05 : .12; return [Math.cos(a) * r, 1.15 + Math.sin(a) * r]; });
-  const gold = tube(five, true, '#fff6d0', '#ffb400');
-  const wash = new T.PointLight('#25ff7e', 1.4, 3); wash.position.set(x, y + .4, z + .4); p.g.add(wash);
-  return t => { const f = .9 + .1 * Math.sin(t * 40) * (Math.sin(t * .9) > .97 ? 1 : 0); [...green, ...gold].forEach((m, i) => { m.material.opacity = [.34, .16, .07][i % 3] * f; }); };
+// fir swags strung across the room, with baubles hanging from them
+function swag(p, y, z, colors) {
+  const path = t => { const x = -3.2 + 6.4 * t; return [x, y - .2 * Math.abs(Math.cos(x * 1.9)), z]; };
+  const before = p.g.children.length, tick = garland(p, path, { needles: 11000, thick: .085, lights: 44, berries: 60 });
+  colors.forEach((c, i) => { const t = (i + .5) / colors.length, q = path(t), drop = .1 + (i * 7 % 5) * .035, r = .036 + (i % 3) * .008;
+    mesh(p.g, new T.CylinderGeometry(.0012, .0012, drop, 6), new T.MeshStandardMaterial({ color: '#d8b063', metalness: 1, roughness: .3 }), q[0], q[1] - drop / 2, z); bauble(p, q[0], q[1] - drop - r * 2.3, z, r, c, false); });
+  p.g.children.slice(before).forEach(o => o.traverse(m => { m.castShadow = false; })); // else its shadow draws a line across the photographed sofa
+  return tick;
 }
 const RING = (x, y, z, r, rz = r) => t => [x + Math.cos(t * 6.2832) * r, y, z + Math.sin(t * 6.2832) * rz];
 const ROOMS = {
@@ -387,8 +383,8 @@ const ROOMS = {
     const tree = glimmer(p, this.u, 1.5, [{ u: .075, top: 3, base: -19, half: .02, color: '#ffbe5c' }]);
     return { update(t) { cup.update(t); fir(t); tree.tick(t); } };
   } },
-  son: { u: .5, strength: .85, exposure: 1.05, pitch: -.3, volume: .6, sun: { color: '#ffffff', power: 1.1, at: [1.6, 3.4, .8], shadow: .45 }, build: sonRoom },
-  daughter: { u: .562, strength: 1, exposure: 1, pitch: -.36, volume: .38, sun: { color: '#dcecff', power: 1.6, at: [-1.4, 3.4, -.2], shadow: .4 }, async build(p) {
+  son: { u: .055, strength: 1.15, exposure: 1.1, pitch: -.3, volume: .6, sun: { color: '#ffe6c4', power: 1.8, at: [1.6, 3.4, .8], shadow: .45 }, build: sonRoom },
+  daughter: { u: .574, strength: 1.3, exposure: 1.1, pitch: -.36, volume: .38, sun: { color: '#fff0dc', power: 2.1, at: [-1.4, 3.4, -.2], shadow: .4 }, async build(p) {
     const Y = .44, Z = -1.5, X = -.17;
     contact(p.g, X, .004, Z, 1.3, 1.3, .6);
     const [table] = await Promise.all([
@@ -401,13 +397,15 @@ const ROOMS = {
     table.scale.set(.72, .9, .72);
     const fir = garland(p, t => { const a = 2.9 + t * 3.6; return [X + Math.cos(a) * .41, Y + .008, Z + Math.sin(a) * .41]; }, { needles: 2400, berries: 0 });
     bauble(p, X + .33, Y, Z + .22, .034, '#1d5fa8'); bauble(p, X + .08, Y, Z + .33, .027, '#c9d3dc'); bauble(p, X + .37, Y, Z - .02, .026, '#0f7a5c');
-    gift(p, 'daughter', .3, .2, .3, .2, 0, Z - .62, .3);
+    gift(p, 'daughter', .3, .2, .3, .2, 0, Z - .62, .3); gift(p, 'aunt', .34, .32, .32, -.72, 0, Z - .62, .35); gift(p, 'husband', .26, .2, .26, .86, 0, Z - .3, -.4);
+    const strung = swag(p, 1.84, Z - .9, ['#a3121d', '#d2a24c', '#1d5fa8', '#c9d3dc', '#a3121d', '#d2a24c', '#0f7a5c', '#a3121d', '#c9d3dc', '#d2a24c', '#1d5fa8', '#a3121d']);
+    const warm = new T.PointLight('#ffb765', 1.6, 4); warm.position.set(X, 1.5, Z + .4); p.g.add(warm);
     const tree = glimmer(p, this.u, 1.5, [{ u: .527, top: 15, base: -16, half: .024, color: '#d8f1ff', n: 40 }, { u: .605, top: 15, base: -3, half: .06, color: '#e6f5ff', n: 30 }]);
-    return { update(t) { fir(t); tree.tick(t); } };
+    return { update(t) { fir(t); strung(t); tree.tick(t); } };
   } },
 };
 
-/* Deniz's room: everything calm and black, until the potato arrives. */
+/* Deniz's room: everything calm, until the potato arrives. */
 async function sonRoom(p, live) {
   const Y = .35, Z = -1.6;
   contact(p.g, 0, .004, Z, 1.6, 1.6, .7);
@@ -434,18 +432,19 @@ async function sonRoom(p, live) {
   mesh(bottle, new T.PlaneGeometry(.046, .029), new T.MeshStandardMaterial({ map: label, roughness: .7 }), 0, .042, .0186).renderOrder = 4;
   contact(p.g, .36, Y + .004, Z + .22, .17, .1, .8, -.35);
 
-  const neon = neonTree(p, 0, 1.12, Z - .85, .68), fir = garland(p, t => [-.52 + 1.04 * t, Y + .008, Z + .5 + .015 * Math.sin(t * 12)], { needles: 2800 });
+  gift(p, 'aunt', .32, .3, .3, -.58, 0, Z - .8, .3); gift(p, 'husband', .34, .42, .3, .6, 0, Z - .8, -.35);
+  const trees = glimmer(p, ROOMS.son.u, 1.5, [{ u: .018, top: 11, base: -29, half: .035, color: '#ffc766', n: 44 }, { u: .175, top: 0, base: -30, half: .022, color: '#ffc766' }, { u: .09, top: 6, base: -14, half: .035, color: '#ffb14a', n: 26 }]), fir = garland(p, t => [-.52 + 1.04 * t, Y + .008, Z + .5 + .015 * Math.sin(t * 12)], { needles: 2800 });
   bauble(p, -.02, Y, Z + .16, .034, '#a3121d'); bauble(p, .24, Y, Z + .08, .026, '#c9d3dc'); bauble(p, .48, Y, Z + .34, .032, '#a3121d');
   const top = Y + .43, S = 3;
-  const red = new T.PointLight('#ff2030', 0, 5), blue = new T.PointLight('#3040ff', 0, 5); red.position.set(-1.1, 1.3, Z + .5); blue.position.set(1.1, 1.3, Z + .5);
-  const spot = new T.SpotLight('#fff2d8', 0, 6, .2, .5); spot.position.set(0, 3.6, Z + 1); spot.target = spud; p.g.add(red, blue, spot);
+  const red = new T.PointLight('#ff2030', 0, 5), green = new T.PointLight('#20ff60', 0, 5); red.position.set(-1.1, 1.3, Z + .5); green.position.set(1.1, 1.3, Z + .5);
+  const spot = new T.SpotLight('#fff2d8', 0, 6, .2, .5); spot.position.set(0, 3.6, Z + 1); spot.target = spud; p.g.add(red, green, spot);
   let dancing = false;
   p.arrive = async () => {
     await wait(1.2); if (!live()) return;
     say(F.son.name, 'Please remain calm. Your real present is arriving.');
     await wait(2.6); if (!live()) return;
     music.play('son', ROOMS.son.volume, live);
-    tween(1.6, t => { if (!live()) return; p.sky.material.color.setScalar(1 - .68 * t); scene.environmentIntensity = p.strength * (1 - .55 * t); p.key.intensity = 1.1 * (1 - t); spot.intensity = 60 * t; });
+    tween(1.6, t => { if (!live()) return; p.sky.material.color.setScalar(1 - .22 * t); scene.environmentIntensity = p.strength * (1 - .2 * t); p.key.intensity = 1.8 * (1 - .5 * t); spot.intensity = 45 * t; });
     spud.visible = true;
     await tween(4.2, t => { spud.position.y = 2.6 + (top + .16 - 2.6) * t; spud.rotation.y = (1 - t) * 14; }, out);
     if (!live()) return;
@@ -454,14 +453,14 @@ async function sonRoom(p, live) {
     await wait(6); if (live()) finish('son');
   };
   return { update(t) {
-    neon(t); fir(t);
+    trees.tick(t); fir(t);
     if (!dancing || CALM) return;
     // squash on the beat, lean on alternate beats
     const b = music.on() ? music.beat() : t * 1.2, hit = Math.exp(-5 * (b % 1)), side = Math.floor(b) % 2 ? 1 : -1, amp = music.on() ? 1 : .25;
     spud.scale.set(S * (1 + .1 * hit * amp), S * (1 - .13 * hit * amp), S * (1 + .1 * hit * amp));
     spud.position.y = top + .155 - .02 * hit * amp + Math.sin((b % 1) * Math.PI) * .045 * amp;
     spud.rotation.z += (side * .26 * amp - spud.rotation.z) * .16; spud.rotation.y = Math.sin(b * Math.PI / 4) * .8 * amp;
-    red.intensity = side > 0 ? 9 * (.3 + hit) * amp : 1; blue.intensity = side < 0 ? 14 * (.3 + hit) * amp : 1;
+    red.intensity = side > 0 ? 9 * (.3 + hit) * amp : 1; green.intensity = side < 0 ? 7 * (.3 + hit) * amp : 1;
   } };
 }
 
