@@ -16,6 +16,7 @@ html, body { height: 100%; overflow: hidden; background: var(--dark); color: var
 [hidden] { display: none !important; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 canvas:active { cursor: grabbing; }
+body.room canvas { cursor: default; }
 h1, h2 { font-family: Bodoni, Didot, Georgia, serif; font-weight: 500; letter-spacing: -.015em; text-wrap: balance; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
@@ -38,7 +39,6 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
 
 #panel { position: fixed; inset: auto 0 0; padding: 7rem 1.6rem max(1.7rem, env(safe-area-inset-bottom)); background: linear-gradient(#0000, #17100ce0 32%, #17100cf7); transition: opacity .5s; pointer-events: none; }
 #panel.away { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
-#panel.dim { opacity: .18; }
 #panel > * { max-width: 33rem; }
 #panel h2 { font-size: clamp(2.5rem, 11.5vw, 4.4rem); line-height: .95; }
 #panel p { margin-top: .8rem; text-wrap: pretty; }
@@ -68,7 +68,7 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
 
 <section id="panel" class="away" aria-live="polite">
   <h2></h2><p id="text"></p><p id="from" hidden></p>
-  <div id="row"><button id="act" class="solid" hidden></button><button id="hush" hidden>Stop the music</button></div>
+  <div id="row"><button id="act" class="solid" hidden></button><button id="hush" hidden>Music off</button></div>
 </section>
 <p id="credit" hidden>Sneaker by <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe" target="_blank" rel="noopener">Shopify</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, compressed</p>
 
@@ -169,8 +169,9 @@ function mesh(parent, geo, mat, x = 0, y = 0, z = 0) { const m = new T.Mesh(geo,
 
 /* A place = a photographed room + real objects lit by that same room.
    Everything in `g` uses x = right, y = up, -z = into the view, in metres. */
-async function makePlace(k, u, strength, exposure, sun) {
+async function makePlace(k, u, strength, exposure, sun, half = true) {
   const eye = EYE, { photo, env } = await roomLight(k);
+  if (half) { photo.wrapS = T.RepeatWrapping; photo.repeat.set(2, 9 / 7); photo.offset.x = .5 - 2 * u; } // the file holds only the half of the room you can see
   const root = new T.Group();
   const sky = new T.GroundedSkybox(photo, eye, 30, 256);
   sky.position.y = eye - .01; sky.material.toneMapped = false; sky.material.depthWrite = false; sky.renderOrder = -1; root.add(sky);
@@ -287,57 +288,126 @@ function coffee(p, x, y, z) {
   mesh(cup, lathe([[0, .012], [.022, .012], [.034, .024], [.041, .05], [.043, .076], [.0415, .078], [.039, .074], [.037, .05], [.028, .026], [0, .02]]), clay);
   mesh(cup, new T.TorusGeometry(.017, .0042, 14, 40), clay, .053, .05, 0);
   const brew = paint(256, 256, g => { const r = g.createRadialGradient(128, 128, 20, 128, 128, 128); r.addColorStop(0, '#4a2a14'); r.addColorStop(.72, '#3a1e0d'); r.addColorStop(.88, '#a06a35'); r.addColorStop(1, '#6b3f1c'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
-  mesh(cup, new T.CircleGeometry(.0385, 48).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ map: brew, roughness: .12, clearcoat: 1 }), 0, .067, 0);
+  mesh(cup, new T.CircleGeometry(.0385, 48).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ map: brew, roughness: .6, specularIntensity: .25 }), 0, .067, 0);
   const puffs = Array.from({ length: 7 }, () => { const s = glow(p.g, '#fff', .1, x, y, z, 0); s.material.blending = T.NormalBlending; return s; });
-  return { update(t) { puffs.forEach((s, i) => { const q = (t * .16 + i / 7) % 1; s.position.set(x + Math.sin(q * 6 + i * 1.7) * .018 * (1 + q), y + .09 + q * .26, z); s.scale.set(.05 + q * .1, .09 + q * .13, 1); s.material.opacity = Math.sin(q * Math.PI) * .2; }); } };
+  return { update(t) { puffs.forEach((s, i) => { const q = (t * .16 + i / 7) % 1; s.position.set(x + Math.sin(q * 6 + i * 1.7) * .018 * (1 + q), y + .09 + q * .26, z); s.scale.set(.05 + q * .1, .09 + q * .13, 1); s.material.opacity = Math.sin(q * Math.PI) * .07; }); } };
 }
+/* Christmas things that go into the rooms */
+function bauble(p, x, y, z, r, color, on = true) {
+  const g = new T.Group(); g.position.set(x, y + r, z); g.rotation.set(.5, x * 9, .35); p.g.add(g);
+  mesh(g, new T.SphereGeometry(r, 48, 32), new T.MeshPhysicalMaterial({ color, metalness: .75, roughness: .16, clearcoat: 1, clearcoatRoughness: .04 }));
+  const gold = new T.MeshStandardMaterial({ color: '#d8b063', metalness: 1, roughness: .28 });
+  mesh(g, new T.CylinderGeometry(r * .2, r * .22, r * .24, 24), gold, 0, r * 1.04, 0); mesh(g, new T.TorusGeometry(r * .11, r * .025, 10, 24), gold, 0, r * 1.24, 0);
+  if (on) contact(p.g, x, y + .004, z, r * 3, r * 3, .8);
+}
+function gift(p, k, w, h, d, x, y, z, turn) { const g = present(k, w, h, d); g.position.set(x, y, z); g.rotation.y = turn; p.g.add(g); contact(p.g, x, y + .004, z, w * 1.5, d * 1.5, .8, turn); }
+// fir garland: thousands of needles along a path, with berries and tiny warm lights
+function garland(p, path, { needles = 2600, thick = .036, lights = 14, berries = 16 } = {}) {
+  const geo = new T.ConeGeometry(.0011, thick, 4).translate(0, thick / 2, 0), im = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ roughness: .75 }), needles);
+  const o = new T.Object3D(), a = V(0, 0, 0), b = V(0, 0, 0), dir = V(0, 0, 0), up = V(0, 1, 0), c = new T.Color();
+  for (let i = 0; i < needles; i++) {
+    const t = i / needles; a.set(...path(t)); b.set(...path(Math.min(1, t + .004))).sub(a).normalize();
+    dir.randomDirection().addScaledVector(b, .9); dir.y = Math.abs(dir.y) * .8 + .05; o.position.copy(a); o.quaternion.setFromUnitVectors(up, dir.normalize()); o.scale.set(1, .6 + Math.random() * .7, 1); o.updateMatrix();
+    im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setHSL(.36 + Math.random() * .05, .42, .1 + Math.random() * .15));
+  }
+  im.castShadow = im.receiveShadow = true; im.frustumCulled = false; p.g.add(im);
+  const red = new T.MeshPhysicalMaterial({ color: '#b0101c', roughness: .22, clearcoat: 1 });
+  for (let i = 0; i < berries; i++) { const q = path((i + Math.random() * .6) / berries); mesh(p.g, new T.SphereGeometry(.0075, 18, 12), red, q[0] + (Math.random() - .5) * .03, q[1] + .014 + Math.random() * .012, q[2] + (Math.random() - .5) * .03); }
+  const bulbs = Array.from({ length: lights }, (_, i) => { const q = path((i + .5) / lights); glow(p.g, '#fffbe8', .016, q[0], q[1] + .03, q[2] + .012); return glow(p.g, '#ffb14a', .085, q[0], q[1] + .03, q[2] + .012, .8); });
+  return t => bulbs.forEach((s, i) => { s.material.opacity = .62 + .3 * Math.sin(t * 1.7 + i * 2.3); });
+}
+// lights that glimmer on the photographed trees; u and lat are positions in the room photo
+function glimmer(p, u0, eye, trees) {
+  const at = (u, lat, d) => { const a = (u - u0) * 2 * Math.PI, l = lat * Math.PI / 180; return [Math.sin(a) * Math.cos(l) * d, eye + Math.sin(l) * d, -Math.cos(a) * Math.cos(l) * d]; };
+  const all = trees.flatMap(({ u, top, base, half, color, n = 34 }) => Array.from({ length: n }, () => { const q = Math.sqrt(Math.random()), lat = top + (base - top) * q; return glow(p.g, color, .05 + Math.random() * .1, ...at(u + (Math.random() * 2 - 1) * half * q, lat, 5), 0); }));
+  const phase = all.map(() => [Math.random() * 6.28, .6 + Math.random() * 1.6]);
+  return { at, tick: t => all.forEach((s, i) => { s.material.opacity = Math.max(0, Math.sin(t * phase[i][1] + phase[i][0])) ** 3 * .95; }) };
+}
+function santaHat() {
+  const hat = new T.Group(), H = .066, felt = new T.MeshPhysicalMaterial({ color: '#b30f1a', roughness: .95, sheen: 1, sheenColor: '#ff6a6a', sheenRoughness: .5, side: T.DoubleSide }), fur = new T.MeshPhysicalMaterial({ color: '#fbf7f0', roughness: 1, sheen: 1, sheenColor: '#ffffff' });
+  const cone = new T.LatheGeometry(Array.from({ length: 40 }, (_, i) => { const t = i / 39; return new T.Vector2(.0255 * (1 - t) ** .8 + .0022, t * H); }), 56), p = cone.attributes.position;
+  const bend = y => { const t = y / H; return [.034 * t * t * t, y - .03 * t ** 4]; };
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), [dx, ny] = bend(y), a = Math.atan2(p.getZ(i), p.getX(i)), f = 1 + .05 * Math.sin(a * 3 + y * 160) * (y / H); p.setXYZ(i, p.getX(i) * f + dx, ny, p.getZ(i) * f); }
+  cone.computeVertexNormals(); mesh(hat, cone, felt);
+  const fluff = (geo, amt) => { const q = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < q.count; i++) { const k = amt * (Math.sin(q.getX(i) * 1900) * Math.cos(q.getY(i) * 2300) + Math.sin(q.getZ(i) * 2100)); q.setXYZ(i, q.getX(i) + n.getX(i) * k, q.getY(i) + n.getY(i) * k, q.getZ(i) + n.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
+  mesh(hat, fluff(new T.TorusGeometry(.0262, .0068, 28, 120), .0006), fur, 0, .002, 0).rotation.x = Math.PI / 2;
+  const [tx, ty] = bend(H); mesh(hat, fluff(new T.SphereGeometry(.0098, 48, 36), .0007), fur, tx, ty, 0);
+  return hat;
+}
+function neonTree(p, x, y, z, s) {
+  const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(s); p.g.add(g);
+  const tube = (pts, closed, core, halo) => {
+    const path = new T.CatmullRomCurve3(pts.map(q => V(q[0], q[1], 0)), closed, 'catmullrom', .06);
+    const add = (r, color, opacity) => { const m = new T.Mesh(new T.TubeGeometry(path, 260, r, 14, closed), new T.MeshBasicMaterial({ color, toneMapped: false, transparent: opacity < 1, opacity, depthWrite: opacity === 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending })); g.add(m); return m; };
+    add(.012, core, 1); return [add(.024, halo, .34), add(.044, halo, .16), add(.075, halo, .07)];
+  };
+  const half = [[.24, .7], [.12, .68], [.36, .36], [.18, .34], [.48, 0]], pts = [[0, 1], ...half, ...half.map(([a, b]) => [-a, b]).reverse()];
+  const green = tube(pts, true, '#d9ffe6', '#12ff6c'), five = Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .05 : .12; return [Math.cos(a) * r, 1.15 + Math.sin(a) * r]; });
+  const gold = tube(five, true, '#fff6d0', '#ffb400');
+  const wash = new T.PointLight('#25ff7e', 1.4, 3); wash.position.set(x, y + .4, z + .4); p.g.add(wash);
+  return t => { const f = .9 + .1 * Math.sin(t * 40) * (Math.sin(t * .9) > .97 ? 1 : 0); [...green, ...gold].forEach((m, i) => { m.material.opacity = [.34, .16, .07][i % 3] * f; }); };
+}
+const RING = (x, y, z, r, rz = r) => t => [x + Math.cos(t * 6.2832) * r, y, z + Math.sin(t * 6.2832) * rz];
 const ROOMS = {
-  aunt: { u: .195, strength: 1, exposure: 1.05, pitch: -.36, sun: { color: '#fff1dc', power: 1.1, at: [-1.6, 3.6, .6], shadow: .28 }, async build(p) {
-    const Y = .78, Z = -1.45;
+  aunt: { u: .487, strength: 1, exposure: 1, pitch: -.3, volume: .3, sun: { color: '#ffd9a6', power: 1.2, at: [1.2, 3.4, -.6], shadow: .3 }, async build(p) {
+    const Y = .74, Z = -1.42;
     contact(p.g, 0, .004, Z, 1.3, 1.3, .5);
     const [table, holder] = await Promise.all([
       put(p, 'round_wooden_table_01', 0, 0, Z),
-      put(p, 'brass_candleholders', 0, Y, Z - .16, { scale: .72 }),
-      put(p, 'carrot_cake', -.2, Y, Z + .16, { scale: 1.15, turn: .4, shadow: [.36, .36, .7] }),
-      put(p, 'strawberry_chocolate_cake', .2, Y, Z + .22, { scale: 1.1, turn: 1.1, shadow: [.36, .36, .7] }),
-      put(p, 'croissant', .02, Y, Z + .4, { turn: .35, shadow: [.26, .13, .7] }),
-      put(p, 'croissant', -.12, Y, Z + .46, { turn: 2.7, scale: .92, shadow: [.24, .12, .7] }),
+      put(p, 'brass_candleholders', -.03, Y, Z - .3, { scale: .62 }),
+      put(p, 'carrot_cake', -.2, Y, Z + .12, { scale: 1.12, turn: .4, shadow: [.36, .36, .7] }),
+      put(p, 'strawberry_chocolate_cake', .19, Y, Z + .16, { scale: 1.08, turn: 1.1, shadow: [.36, .36, .7] }),
+      put(p, 'croissant', .02, Y, Z + .37, { turn: .35, shadow: [.26, .13, .7] }),
+      put(p, 'croissant', -.13, Y, Z + .42, { turn: 2.7, scale: .92, shadow: [.24, .12, .7] }),
     ]);
-    table.scale.set(.86, .78, .86);
-    return { update: lightCandles(p, holder, .5) };
+    table.scale.set(.86, .74, .86);
+    table.traverse(m => { if (m.isMesh) { m.material.roughnessMap = null; m.material.roughness = .85; } }); // a glossy top mirrors the candle lamp as an orange patch
+    const candles = lightCandles(p, holder, .5), fir = garland(p, t => [-.46 + .92 * t, Y + .008, Z - .16 - .12 * Math.sin(t * Math.PI)]);
+    bauble(p, .4, Y, Z + .1, .036, '#a3121d'); bauble(p, .36, Y, Z + .24, .028, '#d2a24c'); bauble(p, -.43, Y, Z + .02, .033, '#d2a24c'); bauble(p, -.4, Y, Z + .2, .025, '#a3121d');
+    gift(p, 'aunt', .34, .26, .3, .66, 0, Z - .85, -.4);
+    const tree = glimmer(p, this.u, 1.5, [{ u: .4475, top: 16, base: -15, half: .024, color: '#ffc766' }, { u: .5015, top: -2, base: -5, half: .03, color: '#ffcf7a', n: 16 }]);
+    const fire = [[.7, '#ffb347'], [1.7, '#ff7a1f']].map(([s, c]) => glow(p.g, c, s, ...tree.at(.5015, -10.8, 5), .3));
+    return { update(t) { candles(t); fir(t); tree.tick(t); fire.forEach((f, i) => { f.material.opacity = .26 + .09 * Math.sin(t * 6.3 + i) + .06 * Math.sin(t * 11.9); }); } };
   } },
-  husband: { u: .572, strength: 1.05, exposure: 1, pitch: -.44, sun: { color: '#fff0d8', power: 1.5, at: [1.4, 3.6, .2], shadow: .45 }, async build(p) {
-    const Y = .39, Z = -1.55;
+  husband: { u: .05, strength: 1.05, exposure: 1.05, pitch: -.4, volume: .26, sun: { color: '#ffe2b8', power: 1.5, at: [1.4, 3.6, .4], shadow: .5 }, async build(p) {
+    const Y = .39, Z = -1.5;
     contact(p.g, 0, .004, Z, 1.6, .95, .65);
     await Promise.all([
       put(p, 'modern_coffee_table_01', 0, 0, Z, { turn: Math.PI / 2 }),
-      put(p, 'wooden_cutting_board', -.2, Y, Z + .06, { turn: .18, shadow: [.56, .34, .7] }),
-      put(p, 'lemon', -.3, Y + .085, Z + .08, { turn: 1 }),
-      put(p, 'yellow_onion', -.16, Y + .036, Z + .03, { turn: .5 }),
-      put(p, 'yellow_onion', -.06, Y + .036, Z + .1, { turn: 2.5, scale: .85 }),
-      put(p, 'brass_pan_01', -.38, Y, Z - .16, { turn: -1.2, scale: 1.05, shadow: [.3, .3, .5] }),
-      put(p, 'croissant', .42, Y, Z - .13, { turn: .5, shadow: [.26, .13, .7] }),
-      put(p, 'mid_century_lounge_chair', .62, 0, Z - 1.05, { turn: -.55, shadow: [1.2, 1.2, .7] }),
-      put(p, 'dirty_football', .56, .43, Z - .98, { turn: .6 }),
+      put(p, 'wooden_cutting_board', -.24, Y, Z + .08, { turn: .18, shadow: [.56, .34, .7] }),
+      put(p, 'lemon', -.34, Y + .085, Z + .1, { turn: 1 }),
+      put(p, 'yellow_onion', -.2, Y + .036, Z + .05, { turn: .5 }),
+      put(p, 'yellow_onion', -.1, Y + .036, Z + .12, { turn: 2.5, scale: .85 }),
+      put(p, 'croissant', .4, Y, Z + .12, { turn: .5, shadow: [.26, .13, .7] }),
+      put(p, 'dirty_football', .3, 0, Z - .85, { turn: .6, scale: 1.1, shadow: [.36, .36, .85] }),
     ]);
-    return coffee(p, .24, Y, Z + .06);
+    const cup = coffee(p, .2, Y, Z + .04), fir = garland(p, t => [-.5 + t, Y + .008, Z - .2 - .03 * Math.sin(t * 9)], { needles: 2800 });
+    bauble(p, .47, Y, Z - .08, .036, '#a3121d'); bauble(p, .04, Y, Z - .1, .028, '#d2a24c'); bauble(p, -.5, Y, Z - .08, .03, '#1f6a45');
+    gift(p, 'husband', .34, .3, .32, -.42, 0, Z - .85, .35);
+    const tree = glimmer(p, this.u, 1.5, [{ u: .075, top: 3, base: -19, half: .02, color: '#ffbe5c' }]);
+    return { update(t) { cup.update(t); fir(t); tree.tick(t); } };
   } },
-  son: { u: .5, strength: .85, exposure: 1.05, pitch: -.3, sun: { color: '#ffffff', power: 1.1, at: [1.6, 3.4, .8], shadow: .45 }, build: sonRoom },
-  daughter: { u: .278, strength: 1, exposure: 1.02, pitch: -.4, sun: { color: '#ffe6bd', power: 2.4, at: [2.2, 3.2, -.2], shadow: .5 }, async build(p) {
-    const Y = .44, Z = -1.6, X = .16;
-    contact(p.g, X, .004, Z, 1.35, 1.35, .6);
+  son: { u: .5, strength: .85, exposure: 1.05, pitch: -.3, volume: .6, sun: { color: '#ffffff', power: 1.1, at: [1.6, 3.4, .8], shadow: .45 }, build: sonRoom },
+  daughter: { u: .562, strength: 1, exposure: 1, pitch: -.36, volume: .38, sun: { color: '#dcecff', power: 1.6, at: [-1.4, 3.4, -.2], shadow: .4 }, async build(p) {
+    const Y = .44, Z = -1.5, X = -.17;
+    contact(p.g, X, .004, Z, 1.3, 1.3, .6);
     const [table] = await Promise.all([
       put(p, 'coffee_table_round_01', X, 0, Z, { turn: .5 }),
-      put(p, 'book_encyclopedia_set_01', X - .2, Y, Z - .16, { turn: -.12, scale: .82 }),
-      put(p, 'concrete_cat_statue', X + .2, Y, Z + .13, { turn: .25, scale: 1.05, shadow: [.24, .3, .7] }),
-      put(p, 'fishermans_hat', X - .12, Y + .03, Z + .18, { turn: 1.2, shadow: [.36, .36, .6] }),
-      put(p, 'Ukulele_01', -.47, .012, Z + .06, { scale: 1.75, tilt: -.3, turn: .12, roll: .05, shadow: [.4, .24, .7] }),
+      put(p, 'book_encyclopedia_set_01', X - .2, Y, Z - .17, { turn: -.1, scale: .8 }),
+      put(p, 'concrete_cat_statue', X + .2, Y, Z + .1, { turn: .1, scale: 1.05, shadow: [.24, .3, .7] }),
+      put(p, 'fishermans_hat', X - .15, Y + .03, Z + .18, { turn: 1.2, shadow: [.36, .36, .6] }),
+      put(p, 'Ukulele_01', .47, .012, Z - .42, { scale: 1.75, tilt: -.26, turn: -.12, roll: -.05, shadow: [.44, .26, .8] }),
     ]);
     table.scale.set(.72, .9, .72);
+    const fir = garland(p, t => { const a = 2.9 + t * 3.6; return [X + Math.cos(a) * .41, Y + .008, Z + Math.sin(a) * .41]; }, { needles: 2400, berries: 0 });
+    bauble(p, X + .33, Y, Z + .22, .034, '#1d5fa8'); bauble(p, X + .08, Y, Z + .33, .027, '#c9d3dc'); bauble(p, X + .37, Y, Z - .02, .026, '#0f7a5c');
+    gift(p, 'daughter', .3, .2, .3, .2, 0, Z - .62, .3);
+    const tree = glimmer(p, this.u, 1.5, [{ u: .527, top: 15, base: -16, half: .024, color: '#d8f1ff', n: 40 }, { u: .605, top: 15, base: -3, half: .06, color: '#e6f5ff', n: 30 }]);
+    return { update(t) { fir(t); tree.tick(t); } };
   } },
 };
 
-/* The Joker's room: everything calm and black, until the potato arrives. */
+/* Deniz's room: everything calm and black, until the potato arrives. */
 async function sonRoom(p, live) {
   const Y = .35, Z = -1.6;
   contact(p.g, 0, .004, Z, 1.6, 1.6, .7);
@@ -352,28 +422,30 @@ async function sonRoom(p, live) {
     put(p, 'boombox', -.4, Y, Z - .2, { turn: .35, scale: .55, shadow: [.46, .2, .7] }),
   ]);
   spud.visible = false;
+  const hat = santaHat(); hat.position.set(.002, .036, 0); hat.rotation.z = -.12; spud.add(hat);
   // perfume bottle
   const bottle = new T.Group(); bottle.position.set(.36, Y, Z + .22); bottle.rotation.y = -.35; bottle.scale.setScalar(1.25); p.g.add(bottle);
-  const box = (x, y, z, r) => new T.RoundedBoxGeometry(x, y, z, 4, r), phys = o => new T.MeshPhysicalMaterial({ clearcoat: 1, ...o });
+  const box = (x, y, z, r) => new T.RoundedBoxGeometry(x, y, z, 6, r), phys = o => new T.MeshPhysicalMaterial({ clearcoat: 1, ...o });
   mesh(bottle, box(.062, .066, .024, .004), phys({ color: '#c98a35', roughness: .05 }), 0, .041, 0);
   const glass = mesh(bottle, box(.078, .09, .036, .008), phys({ color: '#e8eef2', roughness: .02, metalness: .1, transparent: true, opacity: .32 }), 0, .046, 0); glass.castShadow = false; glass.renderOrder = 3;
-  mesh(bottle, new T.CylinderGeometry(.011, .011, .012, 24), new T.MeshStandardMaterial({ color: '#cfd3d6', metalness: 1, roughness: .2 }), 0, .096, 0);
+  mesh(bottle, new T.CylinderGeometry(.011, .011, .012, 40), new T.MeshStandardMaterial({ color: '#cfd3d6', metalness: 1, roughness: .2 }), 0, .096, 0);
   mesh(bottle, box(.034, .036, .028, .004), phys({ color: '#0b0b0c', roughness: .2 }), 0, .118, 0);
   const label = paint(256, 160, (c, w, h) => { c.fillStyle = '#f7f5f0'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = '500 40px Bodoni, serif'; c.fillText('Eau de', w / 2, 66); c.font = '700 62px Bodoni, serif'; c.fillText('GG', w / 2, 126); });
   mesh(bottle, new T.PlaneGeometry(.046, .029), new T.MeshStandardMaterial({ map: label, roughness: .7 }), 0, .042, .0186).renderOrder = 4;
   contact(p.g, .36, Y + .004, Z + .22, .17, .1, .8, -.35);
 
+  const neon = neonTree(p, 0, 1.12, Z - .85, .68), fir = garland(p, t => [-.52 + 1.04 * t, Y + .008, Z + .5 + .015 * Math.sin(t * 12)], { needles: 2800 });
+  bauble(p, -.02, Y, Z + .16, .034, '#a3121d'); bauble(p, .24, Y, Z + .08, .026, '#c9d3dc'); bauble(p, .48, Y, Z + .34, .032, '#a3121d');
   const top = Y + .43, S = 3;
   const red = new T.PointLight('#ff2030', 0, 5), blue = new T.PointLight('#3040ff', 0, 5); red.position.set(-1.1, 1.3, Z + .5); blue.position.set(1.1, 1.3, Z + .5);
   const spot = new T.SpotLight('#fff2d8', 0, 6, .2, .5); spot.position.set(0, 3.6, Z + 1); spot.target = spud; p.g.add(red, blue, spot);
-  const beam = glow(p.g, '#ffe2b0', 1.5, 0, top + .2, Z - .5, 0);
   let dancing = false;
   p.arrive = async () => {
     await wait(1.2); if (!live()) return;
     say(F.son.name, 'Please remain calm. Your real present is arriving.');
     await wait(2.6); if (!live()) return;
-    groove.start(); $('hush').hidden = !groove.on;
-    tween(1.6, t => { if (!live()) return; p.sky.material.color.setScalar(1 - .68 * t); scene.environmentIntensity = p.strength * (1 - .55 * t); p.key.intensity = 1.1 * (1 - t); spot.intensity = 60 * t; beam.material.opacity = .28 * t; });
+    music.play('son', ROOMS.son.volume, live);
+    tween(1.6, t => { if (!live()) return; p.sky.material.color.setScalar(1 - .68 * t); scene.environmentIntensity = p.strength * (1 - .55 * t); p.key.intensity = 1.1 * (1 - t); spot.intensity = 60 * t; });
     spud.visible = true;
     await tween(4.2, t => { spud.position.y = 2.6 + (top + .16 - 2.6) * t; spud.rotation.y = (1 - t) * 14; }, out);
     if (!live()) return;
@@ -381,64 +453,40 @@ async function sonRoom(p, live) {
     say(F.son.name, 'It is a potato. It has been looking forward to this all year.');
     await wait(6); if (live()) finish('son');
   };
-  return { leave() { groove.stop(); }, update(t) {
+  return { update(t) {
+    neon(t); fir(t);
     if (!dancing || CALM) return;
     // squash on the beat, lean on alternate beats
-    const b = groove.on ? groove.beat() : t * 1.2, hit = Math.exp(-5 * (b % 1)), side = Math.floor(b) % 2 ? 1 : -1, amp = groove.on ? 1 : .25;
+    const b = music.on() ? music.beat() : t * 1.2, hit = Math.exp(-5 * (b % 1)), side = Math.floor(b) % 2 ? 1 : -1, amp = music.on() ? 1 : .25;
     spud.scale.set(S * (1 + .1 * hit * amp), S * (1 - .13 * hit * amp), S * (1 + .1 * hit * amp));
     spud.position.y = top + .155 - .02 * hit * amp + Math.sin((b % 1) * Math.PI) * .045 * amp;
-    spud.rotation.z += (side * .26 * amp - spud.rotation.z) * .16; spud.rotation.y = Math.sin(b * Math.PI / 4) * 1.1 * amp;
+    spud.rotation.z += (side * .26 * amp - spud.rotation.z) * .16; spud.rotation.y = Math.sin(b * Math.PI / 4) * .8 * amp;
     red.intensity = side > 0 ? 9 * (.3 + hit) * amp : 1; blue.intensity = side < 0 ? 14 * (.3 + hit) * amp : 1;
   } };
 }
 
-/* ---------- the only music on the site: the potato's disco entrance ---------- */
-const groove = (() => {
-  let ac, bus, noise, next, bar, t0, timer;
-  const B = 60 / 116, hz = m => 440 * 2 ** ((m - 69) / 12);
-  const env = (at, len, vol, a = .004) => { const g = ac.createGain(); g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(vol, at + a); g.gain.exponentialRampToValueAtTime(.0001, at + len); g.connect(bus); return g; };
-  function note(m, at, len, vol, type, cut, q = 1) {
-    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = q; f.frequency.setValueAtTime(cut, at); f.frequency.exponentialRampToValueAtTime(cut * .35, at + len); f.connect(env(at, len, vol));
-    for (const d of [-6, 6]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = hz(m); o.detune.value = d; o.connect(f); o.start(at); o.stop(at + len + .02); }
-  }
-  function hit(at, len, vol, freq, type = 'highpass') { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = noise; f.type = type; f.frequency.value = freq; s.connect(f).connect(env(at, len, vol, .001)); s.start(at, Math.random()); s.stop(at + len + .02); }
-  function kick(at) { const o = ac.createOscillator(); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(46, at + .11); o.connect(env(at, .3, .9, .002)); o.start(at); o.stop(at + .32); }
-  const CHORDS = [[57, 60, 64, 67], [50, 60, 66, 69], [53, 60, 64, 69], [52, 59, 62, 68]];
-  const LEAD = [ // [beat, midi note, length]
-    [[0, 76, .5], [.75, 74, .25], [1, 72, .5], [1.5, 74, .5], [2, 69, 1.2]], [[.5, 69, .25], [1, 72, .5], [1.5, 74, .5], [2, 78, .5], [2.5, 76, 1]],
-    [[0, 77, .5], [.75, 76, .25], [1, 72, .5], [1.5, 69, .5], [2, 72, 1.2]], [[0, 71, .5], [.5, 74, .5], [1, 76, .5], [1.5, 80, .5], [2, 83, 1.4]]];
-  function playBar(n, at) {
-    const c = CHORDS[n % 4], root = c[0] - (c[0] > 52 ? 24 : 12);
-    for (let i = 0; i < 4; i++) {
-      kick(at + i * B); hit(at + (i + .5) * B, .12, .16, 8000); hit(at + i * B, .03, .07, 9000);
-      if (i % 2) { hit(at + i * B, .18, .42, 1500, 'bandpass'); hit(at + i * B + .012, .12, .25, 1900, 'bandpass'); }
-    }
-    [0, 12, 0, 12, 0, 12, 7, 12].forEach((step, i) => note(root + step, at + i * B / 2, B * .42, .3, 'sawtooth', 700, 4));
-    if (n >= 2) for (const b of [.75, 1.5, 2.75, 3.5]) c.slice(1).forEach(m => note(m + 12, at + b * B, .14, .05, 'sawtooth', 3200));
-    if (n >= 4) LEAD[n % 4].forEach(([b, m, l]) => note(m, at + b * B, l * B, .12, 'square', 2600));
-    if (n % 4 === 3) for (let i = 0; i < 4; i++) hit(at + (3 + i / 4) * B, .1, .2 + i * .05, 1700, 'bandpass');
-  }
-  const api = { on: false,
-    // called inside the tap on the present, because phones only allow sound after a tap
-    arm() { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { ac = null; } },
-    start() {
-      if (!ac || api.on) return;
-      if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-      bus = ac.createGain(); bus.gain.value = .85;
-      const limit = ac.createDynamicsCompressor(); limit.threshold.value = -10; limit.ratio.value = 5; bus.connect(limit).connect(ac.destination);
-      t0 = next = ac.currentTime + .1; bar = 0; api.on = true;
-      const fill = () => { while (next < ac.currentTime + 1.2) { playBar(bar++, next); next += 4 * B; } }; fill(); timer = setInterval(fill, 300);
-    },
-    stop() {
-      $('hush').hidden = true; if (!api.on) return;
-      api.on = false; clearInterval(timer); bus.gain.setTargetAtTime(0, ac.currentTime, .12); const b = bus; setTimeout(() => b.disconnect(), 800);
-    },
-    beat: () => Math.max(0, (ac.currentTime - t0) / B),
-  };
+/* ---------- music: one carol per room ---------- */
+const music = (() => {
+  const LOOP = { aunt: 72 * 60 / 80, husband: 64 * 60 / 104, daughter: 96 * 60 / 112, son: 64 * 60 / 120 }; // seconds; each file has .1 s of overlap at both ends
+  let ac, master, src, fade, t0, off = false; const files = {};
+  const load = k => files[k] ??= fetch(`music/${k}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => ac.decodeAudioData(b)).catch(e => { console.warn('no music', e); delete files[k]; return null; });
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+  const api = {
+    // called inside the tap on the present, because phones only allow sound after a tap
+    arm(k) { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); } ac.resume(); load(k); } catch { ac = null; } },
+    async play(k, volume, live) {
+      const b = ac && await load(k); if (!b || !live()) return;
+      api.stop(); src = ac.createBufferSource(); src.buffer = b; src.loop = true; src.loopStart = .1; src.loopEnd = .1 + LOOP[k];
+      fade = ac.createGain(); fade.gain.setValueAtTime(0, ac.currentTime); fade.gain.linearRampToValueAtTime(volume, ac.currentTime + (k === 'son' ? .05 : 2.5));
+      src.connect(fade).connect(master); src.start(0, .1); t0 = ac.currentTime; $('hush').hidden = false;
+    },
+    stop() { $('hush').hidden = true; if (!src) return; const s = src, g = fade; src = null; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0, ac.currentTime, .15); s.stop(ac.currentTime + 1); },
+    toggle() { off = !off; master.gain.value = off ? 0 : 1; $('hush').textContent = off ? 'Music on' : 'Music off'; },
+    on: () => !!src, beat: () => (ac.currentTime - t0) * 2,
+  };
   return api;
 })();
-$('hush').onclick = () => groove.stop();
+$('hush').onclick = () => music.toggle();
 
 /* ---------- words ---------- */
 function say(title, text, button, fn, from = '') {
@@ -453,7 +501,8 @@ function finish(k) { seen.add(k); $('names').children[KEYS.indexOf(k)].classList
 /* ---------- the living room ---------- */
 await Promise.all([document.fonts.load('500 40px Bodoni'), document.fonts.load('700 40px Bodoni')]).catch(() => {});
 const HUB_EYE = 1.35, HUB_PITCH = -.5;
-const hub = await makePlace('hub', .615, 1.05, 1, { color: '#ffdca8', power: 1.7, at: [1.3, 3.4, -.4], shadow: .5 });
+const hub = await makePlace('hub', .615, 1.05, 1, { color: '#ffdca8', power: 1.7, at: [1.3, 3.4, -.4], shadow: .5 }, false);
+const hubTree = glimmer(hub, .615, HUB_EYE, [{ u: .636, top: 4, base: -30, half: .024, color: '#ffd27a' }]); hub.life = { update: t => hubTree.tick(t) };
 // x, z, width, height, depth, turn
 const SPOTS = { aunt: [-.43, -1.72, .4, .3, .36, .25], husband: [.36, -1.85, .42, .36, .38, -.2], son: [-.2, -1.18, .3, .24, .3, -.15], daughter: [.33, -1.27, .32, .2, .32, .32] };
 const gifts = {};
@@ -474,7 +523,7 @@ function arriveAtHub() { EYE = HUB_EYE; pad = 0; enter(hub); look.pitch = HUB_PI
 
 async function open(k) {
   if (busy) return; busy = true;
-  if (k === 'son') groove.arm();
+  music.arm(k);
   $('names').hidden = $('hint').hidden = true; $('panel').classList.add('away');
   const box = gifts[k], { lid, h } = box.userData, v = ++visit, spec = ROOMS[k];
   scripted = true; EYE = 1.5;
@@ -500,17 +549,17 @@ async function open(k) {
   if (!place) { // lost connection: stay by the tree and let them try again
     arriveAtHub(); $('veil').classList.remove('on'); showHub('That room did not load. Check your connection and tap the present again.'); return;
   }
-  enter(place); look.pitch = spec.pitch; look.zoom = 1.22; current = place; pad = 1;
+  enter(place); look.pitch = spec.pitch; look.zoom = 1.22; current = place; pad = 1; document.body.classList.add('room');
   $('credit').hidden = k !== 'son';
   await wait(.15);
   $('veil').classList.remove('on'); tween(2.4, t => { look.zoom = 1.22 - .22 * t; }, out);
-  if (place.arrive) place.arrive(); else { await wait(1.5); if (v === visit) finish(k); }
+  if (place.arrive) place.arrive(); else { music.play(k, spec.volume, () => v === visit); await wait(1.5); if (v === visit) finish(k); }
 }
 async function home() {
   if (busy || !current) return; busy = true; visit++;
-  current.life?.leave?.(); $('panel').classList.add('away');
+  music.stop(); $('panel').classList.add('away');
   $('veil').classList.add('on'); await wait(.6);
-  const old = current; current = null; arriveAtHub(); old.dispose(); $('credit').hidden = true;
+  const old = current; current = null; document.body.classList.remove('room'); arriveAtHub(); old.dispose(); $('credit').hidden = true;
   $('veil').classList.remove('on'); busy = false;
   if (seen.size < 4 || finaleDone) return showHub();
   finaleDone = true; pad = 1; await wait(1);
@@ -521,21 +570,20 @@ async function home() {
 let drag = null; const ray = new T.Raycaster(), ptr = new T.Vector2();
 canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) return; drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => {
-  if (!drag || !e.isPrimary || !started) return;
+  if (!drag || !e.isPrimary || !started || current) return; // the rooms are fixed views
   const k = T.MathUtils.degToRad(camera.fov) / innerHeight; look.vy = (e.clientX - drag.x) * k; look.vp = (e.clientY - drag.y) * k;
   look.yaw += look.vy; look.pitch += look.vp; drag.x = e.clientX; drag.y = e.clientY;
-  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 14) $('panel').classList.add('dim');
 });
 function release(e) {
   if (!drag || !e.isPrimary) return;
-  const moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy); drag = null; $('panel').classList.remove('dim');
+  const moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy); drag = null;
   if (e.type !== 'pointerup' || moved > 10 || current || busy || $('names').hidden) return;
   ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, camera);
   const k = KEYS.map(k => [k, ray.intersectObject(gifts[k], true)[0]?.distance ?? Infinity]).sort((a, b) => a[1] - b[1])[0];
   if (k[1] < Infinity) open(k[0]);
 }
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
-addEventListener('keydown', e => { const s = { ArrowLeft: [.05, 0], ArrowRight: [-.05, 0], ArrowUp: [0, .03], ArrowDown: [0, -.03] }[e.key]; if (s && started) [look.vy, look.vp] = s; });
+addEventListener('keydown', e => { const s = { ArrowLeft: [.05, 0], ArrowRight: [-.05, 0], ArrowUp: [0, .03], ArrowDown: [0, -.03] }[e.key]; if (s && started && !current) [look.vy, look.vp] = s; });
 
 /* ---------- frame loop ---------- */
 let last = performance.now(), clock = 0, lift = 0; const tmp = V(0, 0, 0);
@@ -547,10 +595,11 @@ renderer.setAnimationLoop(now => {
   lift += ((pad && innerWidth < 800 ? innerHeight * .15 : 0) - lift) * (1 - Math.exp(-4 * dt)); // make room for the words on phones
   camera.fov = clamp(camera.userData.fov * look.zoom, 30, 100); camera.setViewOffset(innerWidth, innerHeight, 0, lift, innerWidth, innerHeight);
   if (!scripted) {
-    const breath = CALM ? 0 : 1, yaw = look.yaw + Math.sin(clock * .23) * .02 * breath, pitch = look.pitch + Math.sin(clock * .31) * .008 * breath;
+    const breath = CALM ? 0 : 1, yaw = look.yaw + Math.sin(clock * .23) * (current ? .035 : .02) * breath, pitch = look.pitch + Math.sin(clock * .31) * .008 * breath;
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     // swing slightly around a point in front of you, which gives real depth between objects and room
-    camera.position.set((Math.sin(yaw) - Math.sin(here.face)) * .16, EYE, (Math.cos(yaw) - Math.cos(here.face)) * .16);
+    const arm = current ? 1.2 : .16; // in a room the camera glides slowly around the table
+    camera.position.set((Math.sin(yaw) - Math.sin(here.face)) * arm, EYE, (Math.cos(yaw) - Math.cos(here.face)) * arm);
   }
   (here.life?.update ?? here.life)?.call?.(here.life, clock, dt);
   renderer.render(scene, camera);
@@ -569,7 +618,7 @@ $('begin').onclick = async () => {
   const y = look.yaw, p = look.pitch; await tween(1.8, t => { look.yaw = y + (hub.face - y) * t; look.pitch = p + (HUB_PITCH - p) * t; });
   $('intro').remove(); showHub(); busy = false;
   // quietly download the rooms so each present opens at once
-  for (const k of KEYS) for (const f of ['jpg', 'hdr']) await fetch(`rooms/${k}.${f}`).then(r => r.blob()).catch(() => {});
+  for (const k of KEYS) for (const f of [`rooms/${k}.jpg`, `rooms/${k}.hdr`, `music/${k}.mp3`]) await fetch(f).then(r => r.blob()).catch(() => {});
 };
 }
 </script>
